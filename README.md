@@ -8,9 +8,13 @@ Dynamic Island untuk Windows 11: musik, timer, tugas, pesan, dan file dalam satu
 
 *A Dynamic Island for Windows 11, built with C# and WPF. The app and this guide are in Indonesian.*
 
-![Halaman musik, tugas, dan rak file](docs/pages.png)
+![Halaman musik, tugas, rak file, dan timer](docs/pages.png)
 
-![Pil dan pemberitahuan](docs/alerts.png)
+![Garis siaga, pil, mikrofon yang dibisukan, dan pemberitahuan](docs/alerts.png)
+
+Sesekali, saat tidak ada yang ditampilkan:
+
+![Animasi siaga: kucing, robot, sirkuit, roket, dan ular piksel](docs/standby.gif)
 
 ## Fitur
 
