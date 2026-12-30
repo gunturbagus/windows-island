@@ -1,0 +1,10 @@
+name: Usulkan fitur
+description: Ide untuk Island
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Apa yang ingin Anda lakukan, dan apa yang menghalangi sekarang?
+    validations:
+      required: true

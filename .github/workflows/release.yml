@@ -1,0 +1,54 @@
+name: Release
+
+# Pushing a tag such as v3.9.2 builds the EXE and publishes it on the Releases page.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Check that the tag matches the project version
+        run: |
+          $version = dotnet msbuild PersonalProductivityIsland -getProperty:Version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match version $version." }
+
+      - name: Test
+        run: dotnet test -c Release
+
+      - name: Build the EXE
+        run: ./PersonalProductivityIsland/publish-win-x64.ps1
+
+      - name: Package
+        run: |
+          $name = "Island-$env:GITHUB_REF_NAME-win-x64"
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item PersonalProductivityIsland/bin/Release/net8.0-windows10.0.19041.0/win-x64/publish/PersonalProductivityIsland.exe dist
+          Copy-Item LICENSE dist
+          Compress-Archive dist/* "$name.zip"
+          "$((Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower())  $name.zip" | Set-Content "$name.zip.sha256"
+
+      - name: Take the release notes from the changelog
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $changelog = Get-Content CHANGELOG.md -Raw -Encoding utf8
+          $match = [regex]::Match($changelog, "(?ms)^## $([regex]::Escape($version))\b[^\r\n]*\r?\n(.*?)(?=^## |\z)")
+          if (-not $match.Success) { throw "CHANGELOG.md has no section for $version." }
+          $match.Groups[1].Value.Trim() | Set-Content notes.md -Encoding utf8
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = Get-ChildItem "Island-*" | ForEach-Object FullName
+          gh release create $env:GITHUB_REF_NAME $files --title "Island $env:GITHUB_REF_NAME" --notes-file notes.md --verify-tag

@@ -1,0 +1,135 @@
+# Island
+
+[![CI](https://github.com/gunturbagus/windows-island/actions/workflows/ci.yml/badge.svg)](https://github.com/gunturbagus/windows-island/actions/workflows/ci.yml)
+[![Rilis](https://img.shields.io/github/v/release/gunturbagus/windows-island?label=rilis)](https://github.com/gunturbagus/windows-island/releases/latest)
+[![Lisensi: MIT](https://img.shields.io/badge/lisensi-MIT-blue)](LICENSE)
+
+Dynamic Island untuk Windows 11: musik, timer, tugas, pesan, dan file dalam satu pil di atas layar.
+
+*A Dynamic Island for Windows 11, built with C# and WPF. The app and this guide are in Indonesian.*
+
+![Halaman musik, tugas, dan rak file](docs/pages.png)
+
+![Pil dan pemberitahuan](docs/alerts.png)
+
+## Fitur
+
+- **Musik:** judul, sampul, dan kendali lagu dari Spotify, browser, atau pemutar lain.
+- **Tugas:** tulis `rapat besok jam 2` atau `bayar listrik tiap tanggal 12`, dan deadline-nya dikenali. Bisa juga lewat kalender dan jam analog.
+- **Timer dan catatan** cepat.
+- **Pesan:** WhatsApp, Telegram, dan email yang baru masuk.
+- **Rak file:** seret file ke island, pindah folder, lalu seret keluar lagi.
+- **Status perangkat:** volume, kecerahan, headset, dan baterai lemah.
+
+## Pasang
+
+Perlu Windows 11 64-bit. Windows 10 versi 2004 ke atas mungkin bisa, tetapi belum diuji.
+
+1. Unduh `Island-…-win-x64.zip` dari [rilis terbaru](https://github.com/gunturbagus/windows-island/releases/latest).
+2. Ekstrak ke folder tetap, misalnya `C:\Apps\Island`. Jangan jalankan langsung dari dalam ZIP.
+3. Jalankan `PersonalProductivityIsland.exe`. .NET tidak perlu dipasang.
+4. Kalau muncul **"Windows protected your PC"**, klik **More info > Run anyway**. Peringatan ini muncul karena EXE-nya tidak ditandatangani secara digital.
+   Untuk memastikan unduhan Anda utuh, cocokkan hasil `Get-FileHash Island-*.zip` dengan file `.sha256` di halaman rilis.
+5. Klik kanan ikon Island di tray (panah ^ di samping Wi-Fi), lalu centang **Jalankan saat Windows menyala** bila mau.
+
+### Menampilkan pesan
+
+Island membaca notifikasi Windows, jadi aplikasinya harus terpasang dan notifikasinya aktif.
+
+1. Buka **Setelan > Privasi & keamanan > Notifikasi**, lalu nyalakan akses notifikasi, termasuk untuk aplikasi desktop.
+2. Atur aplikasi yang ingin ditampilkan:
+
+| Aplikasi | Yang perlu diatur |
+|---|---|
+| WhatsApp desktop | Tidak ada |
+| Telegram Desktop | Settings > Notifications and Sounds > **Use Windows notifications** |
+| Outlook, Mail Windows, Thunderbird | Nyalakan notifikasi email di aplikasinya. Outlook sebaiknya tetap terbuka. |
+| Gmail | Lihat di bawah |
+
+<details>
+<summary>Gmail dari Chrome</summary>
+
+Windows tidak memberi tahu situs mana yang mengirim notifikasi browser, jadi Gmail harus dipasang sebagai aplikasi:
+
+1. Buka Gmail di Chrome, lalu menu titik tiga > **Transmisikan, simpan, dan bagikan > Instal halaman sebagai aplikasi**. Biarkan namanya "Gmail".
+2. Pastikan pintasannya ada di Start Menu. Kalau Chrome hanya membuatnya di Desktop, salin ke `%APPDATA%\Microsoft\Windows\Start Menu\Programs`.
+3. Di Gmail, buka Setelan > **Notifikasi desktop**, nyalakan notifikasi email baru, simpan, lalu izinkan di Chrome. Izin ini berlaku per profil Chrome.
+4. Biarkan Gmail terbuka, boleh diminimalkan.
+
+Cara ini belum terbukti dengan email sungguhan; Outlook sudah.
+</details>
+
+Setiap sumber bisa dimatikan lewat klik kanan ikon tray.
+
+### Memperbarui dan menghapus
+
+- **Memperbarui:** klik kanan ikon tray > **Matikan total**, ganti EXE dengan yang baru, lalu jalankan. Catatan dan tugas tetap ada.
+- **Menghapus:** hilangkan centang **Jalankan saat Windows menyala**, pilih **Matikan total**, lalu hapus foldernya.
+  Untuk menghapus catatan dan tugas juga, hapus `%LOCALAPPDATA%\PersonalProductivityIsland`.
+
+## Cara pakai
+
+| Aksi | Hasil |
+|---|---|
+| Arahkan kursor ke pil | Melebar: judul lagu, nama tugas, atau tanggal |
+| Klik pil atau gelembung kecil | Membuka aktivitas yang ditampilkannya |
+| Geser pil | Menempel di kiri atas, tengah, atau kanan atas |
+| Ctrl+Alt+Spasi | Buka / tutup |
+| Esc, klik di luar, atau jauhkan kursor | Tutup |
+| Klik kanan ikon tray | Sembunyikan, atur sumber pesan, atau matikan total |
+
+Pil mendahulukan lagu yang diputar, lalu timer, tugas yang jatuh tempo dalam 60 menit, dan jam.
+Island bersembunyi sendiri saat ada aplikasi layar penuh.
+
+### Tugas
+
+- Deadline: `rapat besok jam 2`, `bayar listrik 12 jan 09.30`, `senin depan presentasi`, `cek oven 30 menit lagi`.
+  Jam 1 sampai 6 tanpa keterangan dianggap siang atau sore. Tanpa deadline, tugas jatuh tempo hari ini 23:59.
+- Berulang: `olahraga tiap senin dan kamis jam 6 pagi`, `minum obat tiap malam jam 8`, `standup tiap hari kerja 09:00`.
+  Saat dicentang, tugas pindah ke jadwal berikutnya.
+- Jam analog: tarik jarum putih untuk jam dan jarum oranye untuk menit. Tombol di bawahnya menukar siang dan malam.
+- Klik tugas untuk mengubahnya. Saat pengingat muncul, `+10 mnt` menundanya tanpa mengubah deadline.
+
+### Rak file
+
+- Rak hanya mencatat lokasi file. Mengosongkan rak tidak menghapus apa pun.
+- Saat dilepas di folder berlaku aturan Explorer: dipindahkan di drive yang sama, disalin ke drive lain. Tahan Ctrl untuk selalu menyalin.
+- Klik dua kali untuk membuka file. File di dalam ZIP dan lampiran email perlu disimpan dulu.
+
+## Privasi
+
+- Semua data tersimpan di laptop Anda, di `%LOCALAPPDATA%\PersonalProductivityIsland\island.db`. Tidak ada akun, server, atau telemetri.
+- Teks notifikasi hanya dibaca dari aplikasi yang Anda aktifkan, dan tidak disimpan.
+- Equalizer membaca tingkat volume keluaran; suara tidak direkam.
+- Untuk efek kaca, Island membaca area kecil di belakangnya. Gambarnya hanya ada di memori.
+  Karena itu pula Island tidak terlihat di tangkapan layar dan berbagi layar.
+
+## Batasan
+
+- Tampilan volume dan kecerahan bawaan Windows tetap muncul. Kecerahan monitor eksternal tidak terbaca.
+- Tidak semua headset Bluetooth melaporkan baterainya ke Windows.
+
+## Membangun dari kode
+
+Perlu [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
+
+```powershell
+git clone https://github.com/gunturbagus/windows-island.git
+cd windows-island
+dotnet run --project PersonalProductivityIsland
+```
+
+`.\PersonalProductivityIsland\publish-win-x64.ps1` membuat EXE mandiri.
+Uji, data sementara, dan cara merilis dijelaskan di [CONTRIBUTING.md](CONTRIBUTING.md). Riwayat perubahan ada di [CHANGELOG.md](CHANGELOG.md).
+
+| Folder | Isi |
+|---|---|
+| `Motion/` | Pegas dan transisi konten |
+| `Views/` | Halaman Musik, Timer, Tugas, Catatan, Rak file |
+| `Controls/` | Jam analog, equalizer, cincin progres, bilah lagu |
+| `Services/` | Media, notifikasi, audio, Bluetooth, kaca, database, tray |
+| `PersonalProductivityIsland.Tests/` | Uji otomatis |
+
+## Lisensi
+
+[MIT](LICENSE)

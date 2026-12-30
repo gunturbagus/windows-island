@@ -1,0 +1,93 @@
+<Window x:Class="PersonalProductivityIsland.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:PersonalProductivityIsland.Controls"
+        xmlns:v="clr-namespace:PersonalProductivityIsland.Views"
+        Title="Island" Width="860" Height="480"
+        WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False" WindowStartupLocation="Manual"
+        FontFamily="{StaticResource TextFont}" UseLayoutRounding="True">
+    <!-- The window never resizes. Fully transparent pixels let clicks through to the app below. -->
+    <Grid x:Name="Root" Width="860" Height="480" AllowDrop="True" PreviewDragEnter="Root_DragOver" PreviewDragOver="Root_DragOver" PreviewDragLeave="Root_DragLeave" PreviewDrop="Root_Drop">
+        <!-- Blurred copy of what is behind, then a dark tint with a thin rim that is brighter on top -->
+        <Path x:Name="Glass" />
+        <Path x:Name="Shape" StrokeThickness="1" Fill="#E6121216">
+            <Path.Stroke>
+                <LinearGradientBrush EndPoint="0,1"><GradientStop Color="#73FFFFFF" /><GradientStop Color="#33FFFFFF" Offset="1" /></LinearGradientBrush>
+            </Path.Stroke>
+        </Path>
+
+        <!-- Second activity: slides out of the island -->
+        <Grid x:Name="Bubble" Width="36" Height="36" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" RenderTransformOrigin="0.5,0.5">
+            <Grid.RenderTransform>
+                <TransformGroup><ScaleTransform x:Name="BubbleScale" /><TranslateTransform x:Name="BubbleShift" /></TransformGroup>
+            </Grid.RenderTransform>
+            <Border x:Name="BubbleArt" Width="24" Height="24" CornerRadius="12" />
+            <c:ProgressRing x:Name="BubbleRing" Width="24" Height="24" Thickness="3" />
+        </Grid>
+
+        <Grid x:Name="Clipped"><Grid>
+            <Grid.RenderTransform><TranslateTransform x:Name="ContentShift" /></Grid.RenderTransform>
+            <!-- Compact: hugs both ends of the pill -->
+            <Grid x:Name="Compact" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <Grid x:Name="CompactLeft" Margin="7,0,0,0" VerticalAlignment="Center">
+                    <Border x:Name="CompactArt" Width="24" Height="24" CornerRadius="7" Background="{StaticResource FillHover}" />
+                    <c:ProgressRing x:Name="CompactRing" Width="22" Height="22" Thickness="3" Margin="1" />
+                </Grid>
+                <!-- Fixed width, so the text does not reflow while the island widens -->
+                <TextBlock x:Name="HoverText" Grid.ColumnSpan="3" Width="188" Foreground="{StaticResource Ink}" FontSize="13" FontWeight="SemiBold" TextAlignment="Center"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
+                <TextBlock x:Name="IdleDate" Grid.ColumnSpan="3" Foreground="{StaticResource InkSoft}" FontSize="13" Margin="16,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                <TextBlock x:Name="IdleTime" Grid.ColumnSpan="3" Foreground="{StaticResource Ink}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular">
+                    <TextBlock.RenderTransform><TranslateTransform x:Name="IdleTimeShift" /></TextBlock.RenderTransform>
+                </TextBlock>
+                <Grid x:Name="CompactRight" Grid.Column="2" Margin="0,0,13,0" VerticalAlignment="Center">
+                    <c:Equalizer x:Name="CompactBars" Width="22" Height="18" />
+                    <TextBlock x:Name="CompactValue" FontSize="14" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
+                </Grid>
+            </Grid>
+
+            <Grid x:Name="Alert" Background="Transparent" MouseLeftButtonUp="Alert_Click" Width="350" Height="72" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <Border x:Name="AlertDisc" Width="44" Height="44" CornerRadius="22" Margin="14,0,12,0">
+                    <TextBlock x:Name="AlertIcon" Style="{StaticResource Icon}" FontSize="19" Foreground="Black" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock x:Name="AlertTitle" Style="{StaticResource Title}" />
+                    <TextBlock x:Name="AlertDetail" Style="{StaticResource Soft}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,16,0">
+                    <Button x:Name="AlertSnooze" Style="{StaticResource Pill}" Content="+10 mnt" ToolTip="Ingatkan lagi 10 menit lagi" AutomationProperties.Name="Tunda 10 menit" Padding="13,0" Margin="0,0,6,0" Click="AlertSnooze_Click" />
+                    <Button x:Name="AlertAction" Style="{StaticResource Pill}" Click="AlertAction_Click" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Volume or brightness, for a moment after it changes -->
+            <Grid x:Name="Level" Width="236" Height="40" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" IsHitTestVisible="False">
+                <TextBlock x:Name="LevelIcon" Style="{StaticResource Icon}" Foreground="{StaticResource Ink}" FontSize="17" HorizontalAlignment="Left" Margin="16,0,0,0" />
+                <Border Background="{StaticResource FillHover}" Width="136" Height="6" CornerRadius="3" HorizontalAlignment="Left" Margin="46,0,0,0">
+                    <Border x:Name="LevelFill" Background="White" CornerRadius="3" HorizontalAlignment="Left" />
+                </Border>
+                <TextBlock x:Name="LevelValue" Foreground="{StaticResource Ink}" FontSize="13" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,17,0" />
+            </Grid>
+
+            <v:MediaView x:Name="Media" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" />
+            <v:TimerView x:Name="Timer" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" />
+            <v:TasksView x:Name="Tasks" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" />
+            <v:NotesView x:Name="Notes" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" />
+            <v:ShelfView x:Name="Shelf" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" />
+
+            <!-- Rides on the bottom edge of the island -->
+            <StackPanel x:Name="Nav" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top" Height="44">
+                <Button x:Name="NavMedia" Style="{StaticResource Glyph}" Content="&#xE8D6;" ToolTip="Musik" AutomationProperties.Name="Musik" Click="Nav_Click" />
+                <Button x:Name="NavTimer" Style="{StaticResource Glyph}" Content="&#xE916;" ToolTip="Timer" AutomationProperties.Name="Timer" Click="Nav_Click" Margin="12,0,0,0" />
+                <Button x:Name="NavTasks" Style="{StaticResource Glyph}" Content="&#xE9D5;" ToolTip="Tugas" AutomationProperties.Name="Tugas" Click="Nav_Click" Margin="12,0,0,0" />
+                <Button x:Name="NavNotes" Style="{StaticResource Glyph}" Content="&#xE70B;" ToolTip="Catatan" AutomationProperties.Name="Catatan" Click="Nav_Click" Margin="12,0,0,0" />
+                <Button x:Name="NavShelf" Style="{StaticResource Glyph}" Content="&#xE8B7;" ToolTip="Rak file" AutomationProperties.Name="Rak file" Click="Nav_Click" Margin="12,0,0,0" />
+                <Rectangle Width="1" Height="18" Fill="#40FFFFFF" Margin="14,0" />
+                <Button x:Name="NavWhatsApp" Style="{StaticResource Glyph}" Content="&#xE8BD;" ToolTip="Buka WhatsApp" AutomationProperties.Name="Buka WhatsApp" Foreground="{StaticResource InkSoft}" Click="WhatsApp_Click" />
+            </StackPanel>
+        </Grid></Grid>
+    </Grid>
+</Window>

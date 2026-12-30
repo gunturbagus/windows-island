@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      # Security advisories are handled by Dependabot, so a new one does not break unrelated changes.
+      - name: Build
+        run: dotnet build -c Release -warnaserror -p:NuGetAudit=false
+      - name: Test
+        run: dotnet test -c Release --no-build

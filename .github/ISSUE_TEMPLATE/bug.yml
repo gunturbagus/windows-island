@@ -1,0 +1,27 @@
+name: Laporkan masalah
+description: Ada yang tidak berjalan semestinya
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Apa yang terjadi?
+      description: Tulis langkahnya, hasil yang Anda harapkan, dan hasil yang muncul. Tutupi isi pesan atau data pribadi di tangkapan layar.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versi Island
+      description: Klik kanan file EXE > Properties > Details
+      placeholder: 3.9.2
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Versi Windows
+      description: Tekan Win+R, ketik winver
+      placeholder: Windows 11 24H2
+    validations:
+      required: true

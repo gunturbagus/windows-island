@@ -1,0 +1,33 @@
+<UserControl x:Class="PersonalProductivityIsland.Views.NotesView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:PersonalProductivityIsland.Controls" Width="400" Height="336">
+    <Grid Margin="20,22,20,0">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="92" /><RowDefinition Height="Auto" /><RowDefinition /></Grid.RowDefinitions>
+        <TextBlock Text="Catatan" Style="{StaticResource Title}" FontSize="16" Margin="4,0,4,12" />
+        <TextBox x:Name="Input" Grid.Row="1" Style="{StaticResource Field}" Tag="Tulis sesuatu" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Catatan baru" />
+        <DockPanel Grid.Row="2" Margin="0,8,0,8">
+            <Button x:Name="Save" DockPanel.Dock="Right" Style="{StaticResource Pill}" Content="Simpan" Background="White" Foreground="Black" />
+            <TextBlock Text="Draf tersimpan otomatis" Style="{StaticResource Soft}" FontSize="12" Margin="4,0" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock x:Name="Empty" Grid.Row="3" Text="Catatan yang disimpan akan muncul di sini." Style="{StaticResource Soft}" Margin="4,10" />
+        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <ItemsControl x:Name="Items" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid x:Name="Row" Background="Transparent">
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Margin="4,8">
+                                <TextBlock Text="{Binding Content}" Foreground="{StaticResource Ink}" FontSize="14" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding CreatedAt, StringFormat='d MMM, HH:mm', ConverterCulture=id-ID}" Style="{StaticResource Soft}" FontSize="12" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <Button x:Name="C" Grid.Column="1" Style="{StaticResource Glyph}" Width="34" Height="34" FontSize="13" Content="&#xE8C8;" Opacity="0" Click="Copy_Click" ToolTip="Salin" AutomationProperties.Name="Salin catatan" />
+                            <Button x:Name="X" Grid.Column="2" Style="{StaticResource Glyph}" Width="34" Height="34" FontSize="13" Content="&#xE74D;" Opacity="0" Click="Delete_Click" ToolTip="Hapus" AutomationProperties.Name="Hapus catatan" />
+                        </Grid>
+                        <DataTemplate.Triggers>
+                            <Trigger SourceName="Row" Property="IsMouseOver" Value="True"><Setter TargetName="X" Property="Opacity" Value="1" /><Setter TargetName="C" Property="Opacity" Value="1" /></Trigger>
+                            <Trigger SourceName="Row" Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="X" Property="Opacity" Value="1" /><Setter TargetName="C" Property="Opacity" Value="1" /></Trigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
