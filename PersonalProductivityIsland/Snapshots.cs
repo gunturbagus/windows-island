@@ -40,6 +40,10 @@ internal static class Snapshots
         }
 
         window.SetPreview(null); Shot("01-idle");
+        window.PreviewLine(); Shot("21-line");
+        for (var scene = 0; scene < Controls.StandbyScene.Count; scene++)
+            for (var part = 0; part < 8; part++) { window.PreviewScene(scene, (part + 0.5) / 8); Shot($"22-scene-{scene}-{part}"); }
+        window.EndPreviewScene();
         window.SetPreview(null, true); Shot("02-idle-hover");
         SensorUse Use(string name, bool microphone, bool camera) => new(name, name, microphone, camera, DateTime.Now.AddSeconds(-760));
         window.PreviewSensors(); window.PreviewSensors(Use("Zoom", true, false)); window.EndPreviewAlert(); Shot("02c-sensor-idle-hover");

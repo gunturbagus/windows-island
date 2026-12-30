@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.11.0: Siaga yang tidak mengganggu
+
+- Saat tidak ada yang ditampilkan, pil mengecil menjadi garis tipis di tepi atas dan meneruskan klik ke jendela di bawahnya.
+- Tiap 3 sampai 6 menit muncul satu animasi acak: kucing jalan, kucing tidur, robot, sirkuit, roket, atau ular piksel.
+- Keduanya bisa dimatikan dari menu tray, di **Saat siaga**.
+
 ## 3.10.0: Mikrofon, kamera, dan timer baru
 
 - Timer bisa diatur bebas dengan memutar dial atau mengetik, dan bisa disimpan dengan nama sendiri.

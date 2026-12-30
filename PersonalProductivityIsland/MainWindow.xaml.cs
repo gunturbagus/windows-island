@@ -35,6 +35,8 @@ public partial class MainWindow : Window
     private const string AlignSetting = "island_align";
 
     private const double TopGap = 8;
+    /// <summary>The line that is left while there is nothing to show, close to the edge and out of the way of browser tabs.</summary>
+    private const double LineWidth = 64, LineHeight = 5, LineGap = 1;
     private const double SideGap = 8;
     private const double TextInset = 16;
     /// <summary>Where the island is attached, inside the window. It can grow a full page either way.</summary>
@@ -50,6 +52,7 @@ public partial class MainWindow : Window
     private const double AlertWidth = 350, SnoozeAlertWidth = 420;
     private const string BrightnessIcon = "\uE706";
     private const double LevelBarWidth = 136;
+    private static readonly TimeSpan StandbyDelay = TimeSpan.FromSeconds(2), AwayAfter = TimeSpan.FromMinutes(3);
     private const double DragThreshold = 5;
     private const string SensorSender = "sensor/";
     private static readonly TimeSpan CollapseDelay = TimeSpan.FromMilliseconds(700);
@@ -64,6 +67,7 @@ public partial class MainWindow : Window
 
     private readonly Spring _width = new(110);
     private readonly Spring _height = new(PillHeight);
+    private readonly Spring _top = new(TopGap);
     private readonly Spring _radius = new(PillHeight / 2);
     private readonly Spring _bubble = new(0);
     private readonly Spring _hover = new(0);
@@ -75,7 +79,7 @@ public partial class MainWindow : Window
     /// <summary>0 is the left corner of the screen, 0.5 the middle, 1 the right corner.</summary>
     private readonly Spring _align = new(0.5);
 
-    private readonly ContentLayer _compactLayer, _alertLayer, _navLayer, _dateLayer, _labelLayer, _levelLayer;
+    private readonly ContentLayer _compactLayer, _alertLayer, _navLayer, _dateLayer, _labelLayer, _levelLayer, _sceneLayer;
     private readonly Dictionary<IslandPage, ContentLayer> _pageLayers;
 
     private readonly MediaService _media;
@@ -83,6 +87,7 @@ public partial class MainWindow : Window
     private readonly AppMessages _messages = new();
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly DispatcherTimer _pointerWatch = new() { Interval = TimeSpan.FromMilliseconds(80) };
+    private readonly DispatcherTimer _edgeWatch = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly DispatcherTimer _alertTimer = new();
     private readonly DispatcherTimer _levelTimer = new() { Interval = TimeSpan.FromSeconds(1.6) };
     private readonly VolumeWatcher _volume;
@@ -113,6 +118,13 @@ public partial class MainWindow : Window
     private readonly MicrophoneMute _mute;
     private bool? _announcedMute;
     private bool _overMicrophone;
+
+    private readonly EdgeDwell _edge = new();
+    private readonly ShuffledRound _sceneOrder = new(Controls.StandbyScene.Count);
+    private bool _usesLine, _playsScenes;
+    private bool _isLine, _sceneRequested;
+    private DateTime? _idleSince;
+    private DateTime _nextScene = DateTime.Now + Standby.NextWait();
     private int _ticks;
     private IntPtr _hwnd;
 
@@ -124,6 +136,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         LocalDatabase.Initialize();
+        (_usesLine, _playsScenes) = (Standby.UsesLine, Standby.PlaysScenes);
 
         _compactLayer = new ContentLayer(Compact);
         _alertLayer = new ContentLayer(Alert);
@@ -131,6 +144,7 @@ public partial class MainWindow : Window
         _dateLayer = new ContentLayer(IdleDate);
         _labelLayer = new ContentLayer(HoverText);
         _levelLayer = new ContentLayer(Level);
+        _sceneLayer = new ContentLayer(Scene);
         _pageLayers = new()
         {
             [IslandPage.Media] = new ContentLayer(Media),
@@ -158,7 +172,9 @@ public partial class MainWindow : Window
 
         _clock.Tick += (_, _) => OnClock();
         _pointerWatch.Tick += (_, _) => WatchPointer();
+        _edgeWatch.Tick += (_, _) => WatchEdge();
         _alertTimer.Tick += (_, _) => DismissAlert();
+        Scene.Finished += EndScene;
         _volume = new VolumeWatcher(Dispatcher);
         _volume.Changed += ShowVolume;
         _headsets = new HeadsetWatcher(Dispatcher);
@@ -196,7 +212,7 @@ public partial class MainWindow : Window
         PlaceWindow();
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
         _tray = new TrayIcon(Expand, SetHiddenByUser, SetShowsMessages, SetShowsSensors, () => _mute.IsMuted, SetMuted,
-            NativeMethods.RegisterHotKey(_hwnd, MuteHotkeyId, HotkeyModifiers, MuteKey) ? "Ctrl+Alt+K" : null, Close);
+            NativeMethods.RegisterHotKey(_hwnd, MuteHotkeyId, HotkeyModifiers, MuteKey) ? "Ctrl+Alt+K" : null, SetStandby, PlaySceneNow, Close);
         _messages.Received += OnMessageReceived;
         _ = _messages.ApplySettingsAsync();
         _headsets.Start();
@@ -246,11 +262,13 @@ public partial class MainWindow : Window
         _primary = active.ElementAtOrDefault(0);
         _secondary = active.ElementAtOrDefault(1);
 
+        UpdateStandby();
         UpdateCompact();
         UpdateBubble();
 
+        _sceneLayer.Show(Scene.IsPlaying);
         _levelLayer.Show(ShowsLevel);
-        _compactLayer.Show(_alert is null && !_expanded && !ShowsLevel);
+        _compactLayer.Show(_alert is null && !_expanded && !ShowsLevel && !_isLine && !Scene.IsPlaying);
         var compactHover = _alert is null && !_expanded && !ShowsLevel && _hovering;
         _dateLayer.Show(compactHover && _primary == Activity.None);
         _labelLayer.Show(compactHover && _primary != Activity.None);
@@ -362,6 +380,10 @@ public partial class MainWindow : Window
             (w, h, r) = (Media.Width, PageHeight() + NavHeight, 38);
         else if (ShowsLevel)
             (w, h, r) = (Level.Width, Level.Height, Level.Height / 2);
+        else if (Scene.IsPlaying)
+            (w, h, r) = (Scene.Width, Scene.Height, Scene.Height / 2);
+        else if (_isLine)
+            (w, h, r) = (LineWidth, LineHeight, LineHeight / 2);
         else
         {
             w = (_primary, _hovering) switch
@@ -380,6 +402,10 @@ public partial class MainWindow : Window
         // Opening is lively; closing settles faster and bounces less.
         var growing = h > _height.Value + 20;
         var (response, damping) = growing ? (0.44, 0.70) : (0.38, 0.80);
+        var toLine = _isLine && !Scene.IsPlaying;
+        if (toLine)
+            (response, damping) = (0.5, 1); // A bounce would make so thin a line flicker.
+        _top.MoveTo(toLine ? LineGap : TopGap, response, 1);
         _width.MoveTo(w, response, damping);
         _height.MoveTo(h, response, damping);
         _radius.MoveTo(r, response, 1);
@@ -413,10 +439,10 @@ public partial class MainWindow : Window
         _ => Notes.Height
     };
 
-    private IEnumerable<ContentLayer> Layers => _pageLayers.Values.Append(_compactLayer).Append(_alertLayer).Append(_navLayer).Append(_dateLayer).Append(_labelLayer).Append(_levelLayer);
+    private IEnumerable<ContentLayer> Layers => _pageLayers.Values.Append(_compactLayer).Append(_alertLayer).Append(_navLayer).Append(_dateLayer).Append(_labelLayer).Append(_levelLayer).Append(_sceneLayer);
 
     private bool IsSettled() =>
-        _width.IsSettled && _height.IsSettled && _radius.IsSettled && _bubble.IsSettled && _hover.IsSettled && _level.IsSettled && _microphoneDot.IsSettled && _cameraDot.IsSettled && _microphoneIcon.IsSettled && _align.IsSettled
+        _width.IsSettled && _height.IsSettled && _top.IsSettled && _radius.IsSettled && _bubble.IsSettled && _hover.IsSettled && _level.IsSettled && _microphoneDot.IsSettled && _cameraDot.IsSettled && _microphoneIcon.IsSettled && _align.IsSettled
         && Layers.All(l => l.IsSettled);
 
     private void OnFrame(object? sender, EventArgs e)
@@ -441,6 +467,7 @@ public partial class MainWindow : Window
     {
         _width.Advance(seconds, 0.05);
         _height.Advance(seconds, 0.05);
+        _top.Advance(seconds, 0.05);
         _radius.Advance(seconds, 0.05);
         _bubble.Advance(seconds, 0.001);
         _hover.Advance(seconds, 0.001);
@@ -456,7 +483,7 @@ public partial class MainWindow : Window
 
     internal void SnapMotion()
     {
-        foreach (var spring in new[] { _width, _height, _radius, _bubble, _hover, _level, _microphoneDot, _cameraDot, _microphoneIcon, _align })
+        foreach (var spring in new[] { _width, _height, _top, _radius, _bubble, _hover, _level, _microphoneDot, _cameraDot, _microphoneIcon, _align })
             spring.Snap();
         foreach (var layer in Layers)
             layer.Snap();
@@ -468,7 +495,7 @@ public partial class MainWindow : Window
 
     /// <summary>The island inside the window. In a corner it grows away from the screen edge.</summary>
     private Rect ShapeRect() =>
-        new(AnchorX - _align.Value * TotalWidth, TopGap, Math.Max(_width.Value, 1), Math.Max(_height.Value, 1));
+        new(AnchorX - _align.Value * TotalWidth, _top.Value, Math.Max(_width.Value, 1), Math.Max(_height.Value, 1));
 
     private void DrawShape()
     {
@@ -565,6 +592,87 @@ public partial class MainWindow : Window
         }
     }
 
+    // ---- Standby ---------------------------------------------------------
+
+    /// <summary>Nothing to show and nobody at the island. The microphone and the camera always stay visible.</summary>
+    private bool IsIdle => _primary == Activity.None && _alert is null && !_expanded && !_hovering && !_pressed && !ShowsLevel
+        && !ShowsMicrophone && _sensorUses.Count == 0;
+
+    private void UpdateStandby()
+    {
+        if (!IsIdle)
+        {
+            _idleSince = null;
+            Scene.Stop();
+        }
+        else
+        {
+            _idleSince ??= DateTime.Now;
+        }
+        _isLine = _usesLine && DateTime.Now - _idleSince >= StandbyDelay;
+        if (_hwnd == IntPtr.Zero)
+            return;
+
+        // As a line, and during its animation, the island lets every click through to the window below.
+        NativeMethods.SetClickThrough(_hwnd, _isLine);
+        if (_isLine || Scene.IsPlaying) _edgeWatch.Start();
+        else _edgeWatch.Stop();
+    }
+
+    private void WatchEdge()
+    {
+        NativeMethods.GetCursorPos(out var cursor);
+        var point = PointFromScreen(new Point(cursor.X, cursor.Y));
+        var area = ShapeRect();
+        if (Scene.IsPlaying)
+        {
+            // Someone on the way to a tab should not have to wait for the animation.
+            area.Inflate(50, 30);
+            if (area.Contains(point))
+                EndScene();
+            return;
+        }
+        if (!_isLine)
+            return;
+        area.Inflate(2, 2);
+        if (_edge.Opens(area.Contains(point), NativeMethods.WasLeftButtonPressed(), DateTime.Now))
+            SetHover(true);
+    }
+
+    /// <summary>Called every second. A scene that is due waits until it can be seen and is not in the way.</summary>
+    private void PlaySceneWhenDue()
+    {
+        if (Scene.IsPlaying || !IsVisible || !IsIdle || (_usesLine && !_isLine) || !(_sceneRequested
+            || (_playsScenes && DateTime.Now >= _nextScene && SystemParameters.ClientAreaAnimation && NativeMethods.IdleTime() < AwayAfter)))
+            return;
+        NativeMethods.GetCursorPos(out var cursor);
+        var area = ShapeRect();
+        area.Inflate(90, 80);
+        if (area.Contains(PointFromScreen(new Point(cursor.X, cursor.Y))))
+            return;
+        _sceneRequested = false;
+        Scene.Play(_sceneOrder.Next());
+        Refresh();
+    }
+
+    private void EndScene()
+    {
+        Scene.Stop();
+        _nextScene = DateTime.Now + Standby.NextWait();
+        Refresh();
+    }
+
+    private void PlaySceneNow() => _sceneRequested = true;
+
+    private void SetStandby(string setting, bool on)
+    {
+        Standby.Save(setting, on);
+        (_usesLine, _playsScenes) = (Standby.UsesLine, Standby.PlaysScenes);
+        if (!_playsScenes)
+            Scene.Stop();
+        Refresh();
+    }
+
     // ---- Interaction -----------------------------------------------------
 
     private void SetHover(bool hovering)
@@ -600,6 +708,7 @@ public partial class MainWindow : Window
         if (_bubble.Value > 0.5)
             area.Width += BubbleGap + BubbleSize;
         area.Inflate(4, 4);
+        area = Rect.Union(area, new Point(area.X + area.Width / 2, 0)); // The gap above it belongs to it, for a pointer that waited on the line.
         NativeMethods.GetCursorPos(out var cursor);
         if (area.Contains(PointFromScreen(new Point(cursor.X, cursor.Y))))
         {
@@ -919,6 +1028,7 @@ public partial class MainWindow : Window
         CheckDeadlines();
         CheckPower();
         Refresh();
+        PlaySceneWhenDue();
         if (_ticks % 8 == 0)
         {
             _media.Refresh(); // Catches players that do not announce a change.
@@ -1089,6 +1199,7 @@ public partial class MainWindow : Window
     private void UpdateVisibility()
     {
         var hide = _alert?.Sender != MuteSender && (_hiddenByUser || (!_expanded && NativeMethods.IsFullScreenAppInFront(_hwnd)));
+        if (hide && Scene.IsPlaying) EndScene();
         if (hide && IsVisible) Hide();
         else if (!hide && !IsVisible) Show();
     }
@@ -1130,6 +1241,9 @@ public partial class MainWindow : Window
     internal void PreviewMute(bool muted, bool held) { _mute.Preview(muted, held); EndPreviewAlert(); }
     internal void PreviewMuteAlert(bool muted) { _mute.Preview(!muted, false); _mute.Preview(muted, muted); }
     internal void PreviewOverMicrophone(bool over) { SetOverMicrophone(over); Refresh(); }
+    internal void PreviewLine() { (_usesLine, _idleSince) = (true, DateTime.MinValue); Refresh(); }
+    internal void PreviewScene(int scene, double part) { Scene.Play(scene); Refresh(); Scene.ShowAt(scene, part); }
+    internal void EndPreviewScene() { Scene.Stop(); Refresh(); }
     internal void PreviewDeadline() => Notify(new("\uEA8F", Red, "Bayar tagihan internet", "Deadline sekarang", 12, "Selesai", Snooze: () => { }));
     internal void PreviewVolume(double level, bool muted) => ShowVolume(level, muted);
     internal void PreviewBrightness(double level) => ShowBrightness(level);

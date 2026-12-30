@@ -18,6 +18,7 @@ Dynamic Island untuk Windows 11: musik, timer, tugas, pesan, dan file dalam satu
 - **Tugas:** tulis `rapat besok jam 2` atau `bayar listrik tiap tanggal 12`, dan deadline-nya dikenali. Bisa juga lewat kalender dan jam analog.
 - **Timer:** putar dial atau ketik `25`, `1:30`, atau `1 jam 20 menit`, lalu simpan yang sering dipakai dengan nama sendiri.
 - **Catatan** cepat.
+- **Saat siaga:** pil mengecil menjadi garis tipis, dan sesekali kucing, robot, atau roket lewat.
 - **Pesan:** WhatsApp, Telegram, dan email yang baru masuk.
 - **Rak file:** seret file ke island, pindah folder, lalu seret keluar lagi.
 - **Status perangkat:** volume, kecerahan, headset, dan baterai lemah.
@@ -73,6 +74,7 @@ Setiap sumber bisa dimatikan lewat klik kanan ikon tray.
 
 | Aksi | Hasil |
 |---|---|
+| Diamkan kursor sebentar di garis siaga | Memunculkan pil |
 | Arahkan kursor ke pil | Melebar: judul lagu, nama tugas, atau tanggal |
 | Klik pil atau gelembung kecil | Membuka aktivitas yang ditampilkannya |
 | Geser pil | Menempel di kiri atas, tengah, atau kanan atas |
@@ -83,6 +85,12 @@ Setiap sumber bisa dimatikan lewat klik kanan ikon tray.
 
 Pil mendahulukan lagu yang diputar, lalu timer, tugas yang jatuh tempo dalam 60 menit, dan jam.
 Island bersembunyi sendiri saat ada aplikasi layar penuh.
+
+### Saat siaga
+
+- Setelah 2 detik tanpa musik, timer, tugas dekat, atau mikrofon dan kamera, pil mengecil menjadi garis di tepi atas. Klik di garis itu diteruskan ke jendela di bawahnya, jadi tab browser tetap mudah dipilih.
+- Tiap 3 sampai 6 menit muncul satu animasi acak selama 7 sampai 8 detik. Animasinya langsung menyingkir kalau kursor mendekat, dan tidak diputar saat laptop ditinggal atau ada aplikasi layar penuh.
+- Lewat klik kanan ikon tray > **Saat siaga**, garis dan animasinya bisa dimatikan sendiri-sendiri, dan satu animasi bisa diputar saat itu juga.
 
 ### Mikrofon dan kamera
 
@@ -151,7 +159,7 @@ Uji, data sementara, dan cara merilis dijelaskan di [CONTRIBUTING.md](CONTRIBUTI
 |---|---|
 | `Motion/` | Pegas dan transisi konten |
 | `Views/` | Halaman Musik, Timer, Tugas, Catatan, Rak file |
-| `Controls/` | Jam analog, equalizer, cincin progres, bilah lagu |
+| `Controls/` | Jam analog, equalizer, cincin progres, bilah lagu, animasi siaga |
 | `Services/` | Media, mikrofon dan kamera, notifikasi, audio, Bluetooth, kaca, database, tray |
 | `PersonalProductivityIsland.Tests/` | Uji otomatis |
 

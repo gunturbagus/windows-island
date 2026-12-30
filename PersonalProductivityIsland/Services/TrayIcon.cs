@@ -9,7 +9,8 @@ internal sealed class TrayIcon : IDisposable
     private readonly NotifyIcon _icon;
 
     public TrayIcon(Action open, Action<bool> setHidden, Action<MessageSource, bool> setShowsMessages, Action<bool> setShowsSensors,
-        Func<bool> isMuted, Action<bool> setMuted, string? muteShortcut, Action exit)
+        Func<bool> isMuted, Action<bool> setMuted, string? muteShortcut,
+        Action<string, bool> setStandby, Action playScene, Action exit)
     {
         // Closing keeps the icon, so the island can always be brought back from here.
         var hidden = false;
@@ -38,12 +39,21 @@ internal sealed class TrayIcon : IDisposable
         var mute = new ToolStripMenuItem("Bisukan mikrofon") { ShortcutKeyDisplayString = muteShortcut };
         mute.Click += (_, _) => setMuted(!mute.Checked);
 
+        var line = new ToolStripMenuItem("Kecilkan menjadi garis") { CheckOnClick = true };
+        line.Click += (_, _) => setStandby(Standby.LineSetting, line.Checked);
+        var scenes = new ToolStripMenuItem("Animasi acak tiap beberapa menit") { CheckOnClick = true };
+        scenes.Click += (_, _) => setStandby(Standby.SceneSetting, scenes.Checked);
+        var standby = new ToolStripMenuItem("Saat siaga");
+        standby.DropDownItems.AddRange([line, scenes, new ToolStripMenuItem("Putar satu animasi sekarang", null, (_, _) => playScene())]);
+
         var menu = new ContextMenuStrip();
         menu.Opening += (_, _) =>
         {
             startup.Checked = Launcher.RunsAtStartup;
             sensors.Checked = SensorWatcher.IsEnabled;
             mute.Checked = isMuted();
+            line.Checked = Standby.UsesLine;
+            scenes.Checked = Standby.PlaysScenes;
             foreach (var item in messages)
                 item.Checked = ((MessageSource)item.Tag!).IsEnabled;
         };
@@ -51,6 +61,7 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add(mute);
         menu.Items.AddRange(messages);
         menu.Items.Add(sensors);
+        menu.Items.Add(standby);
         menu.Items.Add(startup);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Matikan total (ikon ikut hilang)", null, (_, _) => exit());

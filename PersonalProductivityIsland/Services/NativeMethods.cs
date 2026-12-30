@@ -8,6 +8,8 @@ internal static class NativeMethods
     private const int GwlExStyle = -20;
     private const int WsExToolWindow = 0x00000080;
     private const int WsExNoActivate = 0x08000000;
+    private const int WsExTransparent = 0x00000020;
+    private const int LeftButton = 1;
     private const uint MonitorDefaultToNearest = 2;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -42,6 +44,11 @@ internal static class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool GetSystemPowerStatus(out PowerStatus status);
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LastInput { public int Size; public uint Time; }
+
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetLastInputInfo(ref LastInput info);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern IntPtr GetShellWindow();
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsZoomed(IntPtr hwnd);
@@ -61,6 +68,25 @@ internal static class NativeMethods
     /// <summary>Keeps the island out of Alt+Tab and stops clicks on it from stealing focus.</summary>
     public static void MakeOverlay(IntPtr hwnd) =>
         _ = SetWindowLong(hwnd, GwlExStyle, GetWindowLong(hwnd, GwlExStyle) | WsExToolWindow | WsExNoActivate);
+
+    /// <summary>While on, clicks and the pointer go to the window below.</summary>
+    public static void SetClickThrough(IntPtr hwnd, bool on)
+    {
+        var style = GetWindowLong(hwnd, GwlExStyle);
+        var wanted = on ? style | WsExTransparent : style & ~WsExTransparent;
+        if (wanted != style)
+            _ = SetWindowLong(hwnd, GwlExStyle, wanted);
+    }
+
+    /// <summary>True when the button is down, or was pressed since the previous call.</summary>
+    public static bool WasLeftButtonPressed() => GetAsyncKeyState(LeftButton) != 0;
+
+    /// <summary>Time since the last mouse or keyboard input.</summary>
+    public static TimeSpan IdleTime()
+    {
+        var info = new LastInput { Size = Marshal.SizeOf<LastInput>() };
+        return GetLastInputInfo(ref info) ? TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - info.Time)) : TimeSpan.Zero;
+    }
 
     /// <summary>True when a game, video or presentation fills the monitor that <paramref name="self"/> is on.</summary>
     public static bool IsFullScreenAppInFront(IntPtr self)

@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>PersonalProductivityIsland</AssemblyName>
     <RootNamespace>PersonalProductivityIsland</RootNamespace>
-    <Version>3.10.0</Version>
+    <Version>3.11.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Product>Island</Product>
     <Authors>gunturbagus</Authors>

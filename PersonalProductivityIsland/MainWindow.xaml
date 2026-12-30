@@ -88,6 +88,9 @@
                 <TextBlock x:Name="LevelValue" Foreground="{StaticResource Ink}" FontSize="13" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,17,0" />
             </Grid>
 
+            <!-- Now and then, while there is nothing to show -->
+            <c:StandbyScene x:Name="Scene" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" />
+
             <v:MediaView x:Name="Media" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" />
             <v:TimerView x:Name="Timer" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" />
             <v:TasksView x:Name="Tasks" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" />
