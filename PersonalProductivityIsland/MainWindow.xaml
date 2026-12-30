@@ -38,7 +38,7 @@
                 <!-- Fixed width, so the text does not reflow while the island widens -->
                 <TextBlock x:Name="HoverText" Grid.ColumnSpan="3" Width="188" Foreground="{StaticResource Ink}" FontSize="13" FontWeight="SemiBold" TextAlignment="Center"
                            HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
-                <TextBlock x:Name="IdleDate" Grid.ColumnSpan="3" Foreground="{StaticResource InkSoft}" FontSize="13" Margin="16,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                <TextBlock x:Name="IdleDate" Grid.ColumnSpan="3" Foreground="{StaticResource InkSoft}" FontSize="13" Margin="16,0,0,0" MaxWidth="158" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left" VerticalAlignment="Center" />
                 <TextBlock x:Name="IdleTime" Grid.ColumnSpan="3" Foreground="{StaticResource Ink}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular">
                     <TextBlock.RenderTransform><TranslateTransform x:Name="IdleTimeShift" /></TextBlock.RenderTransform>
                 </TextBlock>
@@ -46,6 +46,22 @@
                     <c:Equalizer x:Name="CompactBars" Width="22" Height="18" />
                     <TextBlock x:Name="CompactValue" FontSize="14" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
                 </Grid>
+                <!-- An app uses the microphone or the camera. The dots sit in extra room to the right of the content. -->
+                <Ellipse x:Name="MicrophoneDot" Fill="#FF9F0A" Grid.ColumnSpan="3" Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
+                    <Ellipse.RenderTransform>
+                        <TransformGroup><ScaleTransform x:Name="MicrophoneDotScale" /><TranslateTransform x:Name="MicrophoneDotShift" /></TransformGroup>
+                    </Ellipse.RenderTransform>
+                </Ellipse>
+                <TextBlock x:Name="MicrophoneIcon" Style="{StaticResource Icon}" FontSize="14" Width="14" Grid.ColumnSpan="3" HorizontalAlignment="Right" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
+                    <TextBlock.RenderTransform>
+                        <TransformGroup><ScaleTransform x:Name="MicrophoneIconScale" /><TranslateTransform x:Name="MicrophoneIconShift" /></TransformGroup>
+                    </TextBlock.RenderTransform>
+                </TextBlock>
+                <Ellipse x:Name="CameraDot" Fill="#30D158" Grid.ColumnSpan="3" Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
+                    <Ellipse.RenderTransform>
+                        <TransformGroup><ScaleTransform x:Name="CameraDotScale" /><TranslateTransform x:Name="CameraDotShift" /></TransformGroup>
+                    </Ellipse.RenderTransform>
+                </Ellipse>
             </Grid>
 
             <Grid x:Name="Alert" Background="Transparent" MouseLeftButtonUp="Alert_Click" Width="350" Height="72" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0">

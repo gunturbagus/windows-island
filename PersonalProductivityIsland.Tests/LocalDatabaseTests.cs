@@ -6,6 +6,7 @@ using PersonalProductivityIsland.Services;
 
 namespace PersonalProductivityIsland.Tests;
 
+[Collection("Database")] // Shares one file with the timer tests, so they take turns.
 public class LocalDatabaseTests
 {
     private static readonly string Folder = Path.Combine(Path.GetTempPath(), "island-tests-" + Guid.NewGuid().ToString("N"));
@@ -19,6 +20,8 @@ public class LocalDatabaseTests
     {
         Assert.StartsWith(Folder, LocalDatabase.DatabaseLocation);
         Directory.CreateDirectory(Folder);
+        SqliteConnection.ClearAllPools();
+        File.Delete(LocalDatabase.DatabaseLocation); // The timer tests may have run first.
         using (var connection = new SqliteConnection($"Data Source={LocalDatabase.DatabaseLocation}"))
         {
             connection.Open();

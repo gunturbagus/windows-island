@@ -16,10 +16,12 @@ Dynamic Island untuk Windows 11: musik, timer, tugas, pesan, dan file dalam satu
 
 - **Musik:** judul, sampul, dan kendali lagu dari Spotify, browser, atau pemutar lain.
 - **Tugas:** tulis `rapat besok jam 2` atau `bayar listrik tiap tanggal 12`, dan deadline-nya dikenali. Bisa juga lewat kalender dan jam analog.
-- **Timer dan catatan** cepat.
+- **Timer:** putar dial atau ketik `25`, `1:30`, atau `1 jam 20 menit`, lalu simpan yang sering dipakai dengan nama sendiri.
+- **Catatan** cepat.
 - **Pesan:** WhatsApp, Telegram, dan email yang baru masuk.
 - **Rak file:** seret file ke island, pindah folder, lalu seret keluar lagi.
 - **Status perangkat:** volume, kecerahan, headset, dan baterai lemah.
+- **Mikrofon dan kamera:** titik oranye saat mikrofon dipakai, hijau saat kamera dipakai, beserta nama aplikasinya. Mikrofon bisa dibisukan untuk semua aplikasi sekaligus.
 
 ## Pasang
 
@@ -75,11 +77,26 @@ Setiap sumber bisa dimatikan lewat klik kanan ikon tray.
 | Klik pil atau gelembung kecil | Membuka aktivitas yang ditampilkannya |
 | Geser pil | Menempel di kiri atas, tengah, atau kanan atas |
 | Ctrl+Alt+Spasi | Buka / tutup |
+| Ctrl+Alt+K | Bisukan / nyalakan mikrofon |
 | Esc, klik di luar, atau jauhkan kursor | Tutup |
 | Klik kanan ikon tray | Sembunyikan, atur sumber pesan, atau matikan total |
 
 Pil mendahulukan lagu yang diputar, lalu timer, tugas yang jatuh tempo dalam 60 menit, dan jam.
 Island bersembunyi sendiri saat ada aplikasi layar penuh.
+
+### Mikrofon dan kamera
+
+- Titiknya ada di ujung kanan pil, dan keduanya tampil kalau dipakai bersamaan. Arahkan kursor ke pil untuk melihat nama aplikasi dan lamanya.
+- Situs seperti Google Meet tampil dengan nama browsernya.
+- Mute di dalam aplikasi rapat belum tentu mematikan titik, karena mikrofonnya bisa tetap terbuka.
+- Titik-titik ini bisa dimatikan lewat klik kanan ikon tray.
+
+**Membisukan mikrofon:** arahkan kursor ke pil saat mikrofon dipakai, lalu klik ikon mikrofonnya. Ctrl+Alt+K dan menu tray bisa dipakai kapan saja.
+
+- Berlaku untuk semua mikrofon dan semua aplikasi, termasuk headset yang baru disambungkan saat bisu.
+- Selama bisu dari Island, ikon merah tetap tampil di pil.
+- Zoom, Meet, dan Teams bisa tetap menampilkan mikrofon menyala, karena yang dibisukan adalah mikrofonnya di Windows.
+- **Matikan total** mengembalikan mikrofon yang dibisukan Island. Kalau Island berhenti paksa, mikrofonnya tetap bisu; nyalakan lagi dengan Ctrl+Alt+K atau di Setelan Windows.
 
 ### Tugas
 
@@ -89,6 +106,13 @@ Island bersembunyi sendiri saat ada aplikasi layar penuh.
   Saat dicentang, tugas pindah ke jadwal berikutnya.
 - Jam analog: tarik jarum putih untuk jam dan jarum oranye untuk menit. Tombol di bawahnya menukar siang dan malam.
 - Klik tugas untuk mengubahnya. Saat pengingat muncul, `+10 mnt` menundanya tanpa mengubah deadline.
+
+### Timer
+
+- Putar dial untuk mengatur menit; satu putaran sama dengan satu jam. Roda mouse mengubahnya per menit.
+- Klik angka besarnya untuk mengetik. Angka saja berarti menit, `1:30` berarti 1 menit 30 detik.
+- **Simpan** menaruh waktu itu di daftar bawah. Klik untuk langsung memulai, arahkan kursor lalu klik x untuk menghapus.
+- Saat berjalan, waktunya bisa ditambah 1 atau 5 menit, dijeda, atau diulang dari awal.
 
 ### Rak file
 
@@ -101,6 +125,7 @@ Island bersembunyi sendiri saat ada aplikasi layar penuh.
 - Semua data tersimpan di laptop Anda, di `%LOCALAPPDATA%\PersonalProductivityIsland\island.db`. Tidak ada akun, server, atau telemetri.
 - Teks notifikasi hanya dibaca dari aplikasi yang Anda aktifkan, dan tidak disimpan.
 - Equalizer membaca tingkat volume keluaran; suara tidak direkam.
+- Untuk titik mikrofon dan kamera, Island hanya menanyakan ke Windows aplikasi mana yang memakainya. Island tidak pernah membuka keduanya, juga saat membisukan.
 - Untuk efek kaca, Island membaca area kecil di belakangnya. Gambarnya hanya ada di memori.
   Karena itu pula Island tidak terlihat di tangkapan layar dan berbagi layar.
 
@@ -127,7 +152,7 @@ Uji, data sementara, dan cara merilis dijelaskan di [CONTRIBUTING.md](CONTRIBUTI
 | `Motion/` | Pegas dan transisi konten |
 | `Views/` | Halaman Musik, Timer, Tugas, Catatan, Rak file |
 | `Controls/` | Jam analog, equalizer, cincin progres, bilah lagu |
-| `Services/` | Media, notifikasi, audio, Bluetooth, kaca, database, tray |
+| `Services/` | Media, mikrofon dan kamera, notifikasi, audio, Bluetooth, kaca, database, tray |
 | `PersonalProductivityIsland.Tests/` | Uji otomatis |
 
 ## Lisensi

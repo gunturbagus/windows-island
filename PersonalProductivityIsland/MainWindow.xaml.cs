@@ -30,6 +30,8 @@ public partial class MainWindow : Window
     private const int HotkeyId = 0x41A3;
     private const uint HotkeyModifiers = 0x0001 | 0x0002 | 0x4000; // Alt, Ctrl, no repeat
     private const uint SpaceKey = 0x20;
+    private const int MuteHotkeyId = 0x41A4;
+    private const uint MuteKey = 0x4B; // K, like the Win+Alt+K of Windows itself
     private const string AlignSetting = "island_align";
 
     private const double TopGap = 8;
@@ -41,10 +43,15 @@ public partial class MainWindow : Window
     private const double BubbleSize = 36;
     private const double BubbleGap = 7;
     private const double NavHeight = 60;
+    private const double SensorRoom = 12, SecondSensorRoom = 11, SensorInset = 10.5;
+    /// <summary>Extra room for the microphone icon, which is larger than the dot.</summary>
+    private const double IconRoom = 5, IconCameraRoom = 4;
+    private const string MicrophoneIconOn = "\uE720", MicrophoneIconOff = "\uEC54", MuteSender = "mute";
     private const double AlertWidth = 350, SnoozeAlertWidth = 420;
     private const string BrightnessIcon = "\uE706";
     private const double LevelBarWidth = 136;
     private const double DragThreshold = 5;
+    private const string SensorSender = "sensor/";
     private static readonly TimeSpan CollapseDelay = TimeSpan.FromMilliseconds(700);
     private static readonly TimeSpan UntouchedDelay = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan SnoozeDelay = TimeSpan.FromMinutes(10);
@@ -61,6 +68,10 @@ public partial class MainWindow : Window
     private readonly Spring _bubble = new(0);
     private readonly Spring _hover = new(0);
     private readonly Spring _level = new(0);
+    private readonly Spring _microphoneDot = new(0);
+    private readonly Spring _cameraDot = new(0);
+    /// <summary>1 when the microphone's dot has become an icon: while muted, and as a button under the pointer.</summary>
+    private readonly Spring _microphoneIcon = new(0);
     /// <summary>0 is the left corner of the screen, 0.5 the middle, 1 the right corner.</summary>
     private readonly Spring _align = new(0.5);
 
@@ -96,12 +107,18 @@ public partial class MainWindow : Window
     private readonly LowBattery _laptopBattery = new();
     private readonly HeadsetWatcher _headsets;
     private readonly WiredHeadsetWatcher _wiredHeadsets;
+    private readonly SensorWatcher _sensors;
+    private readonly SensorNews _sensorNews = new();
+    private IReadOnlyList<SensorUse> _sensorUses = [];
+    private readonly MicrophoneMute _mute;
+    private bool? _announcedMute;
+    private bool _overMicrophone;
     private int _ticks;
     private IntPtr _hwnd;
 
     private NativeMethods.NativePoint _pressPoint;
     private double _grabOffset;
-    private bool _pressed, _dragged;
+    private bool _pressed, _dragged, _pressedMicrophone;
 
     public MainWindow()
     {
@@ -149,6 +166,10 @@ public partial class MainWindow : Window
         _wiredHeadsets = new WiredHeadsetWatcher(Dispatcher);
         _wiredHeadsets.Connected += name => OnHeadsetConnected(name ?? "Headset kabel", null);
         _headsets.BatteryLow += (name, percent) => ShowLowBattery(name, percent);
+        _sensors = new SensorWatcher(Dispatcher);
+        _sensors.Changed += OnSensorsChanged;
+        _mute = new MicrophoneMute(Dispatcher);
+        _mute.Changed += OnMuteChanged;
         _levelTimer.Tick += (_, _) => { _levelTimer.Stop(); Refresh(); };
 
         Root.MouseEnter += (_, _) => SetHover(true);
@@ -174,11 +195,14 @@ public partial class MainWindow : Window
         NativeMethods.RegisterHotKey(_hwnd, HotkeyId, HotkeyModifiers, SpaceKey);
         PlaceWindow();
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
-        _tray = new TrayIcon(Expand, SetHiddenByUser, SetShowsMessages, Close);
+        _tray = new TrayIcon(Expand, SetHiddenByUser, SetShowsMessages, SetShowsSensors, () => _mute.IsMuted, SetMuted,
+            NativeMethods.RegisterHotKey(_hwnd, MuteHotkeyId, HotkeyModifiers, MuteKey) ? "Ctrl+Alt+K" : null, Close);
         _messages.Received += OnMessageReceived;
         _ = _messages.ApplySettingsAsync();
         _headsets.Start();
         _wiredHeadsets.Start();
+        _sensors.ApplySetting();
+        _mute.Start();
         _volume.FollowDevice();
         _brightness = new BrightnessWatcher(_hwnd);
         _brightness.Changed += ShowBrightness;
@@ -191,10 +215,13 @@ public partial class MainWindow : Window
         Notes.SaveDraft();
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         NativeMethods.UnregisterHotKey(_hwnd, HotkeyId);
+        NativeMethods.UnregisterHotKey(_hwnd, MuteHotkeyId);
         _tray?.Dispose();
         _volume.Dispose();
         _headsets.Dispose();
         _wiredHeadsets.Dispose();
+        _sensors.Dispose();
+        _mute.Dispose();
         _brightness?.Dispose();
         _glass?.Dispose();
         base.OnClosed(e);
@@ -264,13 +291,21 @@ public partial class MainWindow : Window
                 break;
             case Activity.Timer:
                 ShowValue(_timer.Fraction, _timer.Display, Orange);
-                SetLabel(_timer.IsPaused ? "Dijeda" : "Timer");
+                SetLabel(_timer.IsPaused ? "Dijeda" : _timer.Name.Length > 0 ? _timer.Name : "Timer");
                 break;
             case Activity.Deadline when NextDeadline() is { } task:
                 ShowValue((task.RemindAt - now) / DeadlineNotice, MinutesLeft(task), Red);
                 SetLabel(task.Title);
                 break;
         }
+
+        MicrophoneIcon.Text = _mute.IsMuted ? MicrophoneIconOff : MicrophoneIconOn;
+        MicrophoneIcon.Foreground = new SolidColorBrush(_mute.IsMuted ? Red : Orange);
+        if (_sensorUses.Count == 0 && !ShowsMicrophone)
+            return;
+        IdleDate.Text = _overMicrophone ? (_mute.IsMuted ? "Nyalakan mikrofon" : "Bisukan mikrofon")
+            : _sensorUses.Count > 0 ? SensorUse.Summarize(_sensorUses, now) : "Mikrofon dibisukan";
+        SetLabel(IdleDate.Text);
     }
 
     private void SetLabel(string text) => HoverText.Text = text;
@@ -317,6 +352,9 @@ public partial class MainWindow : Window
 
     private void Retarget()
     {
+        _microphoneDot.MoveTo(ShowsMicrophone ? 1 : 0, 0.42, 0.72);
+        _microphoneIcon.MoveTo(ShowsMicrophone && (_hovering || _mute.IsMuted) ? 1 : 0, 0.42, 0.8);
+        _cameraDot.MoveTo(_sensorUses.Any(u => u.Camera) ? 1 : 0, 0.42, 0.72);
         double w, h, r;
         if (_alert is not null)
             (w, h, r) = (Alert.Width, Alert.Height, Alert.Height / 2);
@@ -334,6 +372,7 @@ public partial class MainWindow : Window
                 (Activity.Media, _) => 176,
                 _ => 160
             };
+            w += RoomForDots(_microphoneDot.Target, _cameraDot.Target, _microphoneIcon.Target);
             h = _hovering ? PillHeight + 4 : PillHeight;
             r = h / 2;
         }
@@ -377,7 +416,7 @@ public partial class MainWindow : Window
     private IEnumerable<ContentLayer> Layers => _pageLayers.Values.Append(_compactLayer).Append(_alertLayer).Append(_navLayer).Append(_dateLayer).Append(_labelLayer).Append(_levelLayer);
 
     private bool IsSettled() =>
-        _width.IsSettled && _height.IsSettled && _radius.IsSettled && _bubble.IsSettled && _hover.IsSettled && _level.IsSettled && _align.IsSettled
+        _width.IsSettled && _height.IsSettled && _radius.IsSettled && _bubble.IsSettled && _hover.IsSettled && _level.IsSettled && _microphoneDot.IsSettled && _cameraDot.IsSettled && _microphoneIcon.IsSettled && _align.IsSettled
         && Layers.All(l => l.IsSettled);
 
     private void OnFrame(object? sender, EventArgs e)
@@ -406,6 +445,9 @@ public partial class MainWindow : Window
         _bubble.Advance(seconds, 0.001);
         _hover.Advance(seconds, 0.001);
         _level.Advance(seconds, 0.001);
+        _microphoneDot.Advance(seconds, 0.001);
+        _cameraDot.Advance(seconds, 0.001);
+        _microphoneIcon.Advance(seconds, 0.001);
         _align.Advance(seconds, 0.0002);
         foreach (var layer in Layers)
             layer.Advance(seconds);
@@ -414,7 +456,7 @@ public partial class MainWindow : Window
 
     internal void SnapMotion()
     {
-        foreach (var spring in new[] { _width, _height, _radius, _bubble, _hover, _level, _align })
+        foreach (var spring in new[] { _width, _height, _radius, _bubble, _hover, _level, _microphoneDot, _cameraDot, _microphoneIcon, _align })
             spring.Snap();
         foreach (var layer in Layers)
             layer.Snap();
@@ -450,11 +492,21 @@ public partial class MainWindow : Window
 
         // Content is laid out around the anchor and follows the middle of the island.
         ContentShift.X = rect.Left + rect.Width / 2 - AnchorX;
-        Compact.Width = rect.Width;
+        var (microphone, camera) = (Math.Max(0, _microphoneDot.Value), Math.Max(0, _cameraDot.Value));
+        var icon = Math.Clamp(_microphoneIcon.Value, 0, 1);
+        var sensorRoom = RoomForDots(microphone, camera, icon);
+        Compact.Width = Math.Max(0, rect.Width - sensorRoom);
+        Compact.Margin = new Thickness(0, TopGap, sensorRoom, 0);
+        MicrophoneDotScale.ScaleX = MicrophoneDotScale.ScaleY = microphone * (1 - icon);
+        MicrophoneIconScale.ScaleX = MicrophoneIconScale.ScaleY = microphone * icon;
+        CameraDotScale.ScaleX = CameraDotScale.ScaleY = camera;
+        CameraDotShift.X = sensorRoom - SensorInset;
+        MicrophoneDotShift.X = CameraDotShift.X - (SecondSensorRoom + IconCameraRoom * icon) * Math.Min(1, camera); // Moves over for the camera's dot.
+        MicrophoneIconShift.X = MicrophoneDotShift.X + (MicrophoneIcon.Width - MicrophoneDot.Width) / 2; // Same middle as the dot.
         Compact.Height = Math.Min(rect.Height, PillHeight + 4);
         LevelFill.Width = LevelBarWidth * Math.Clamp(_level.Value, 0, 1);
         Nav.Margin = new Thickness(0, rect.Bottom - NavHeight + 6, 0, 0);
-        IdleTimeShift.X = _hover.Value * Math.Max(0, rect.Width / 2 - TextInset - IdleTime.ActualWidth / 2);
+        IdleTimeShift.X = _hover.Value * Math.Max(0, Compact.Width / 2 - TextInset - IdleTime.ActualWidth / 2);
 
         Bubble.Visibility = Visible(b > 0.01);
         BubbleScale.ScaleX = BubbleScale.ScaleY = bubbleScale;
@@ -470,6 +522,10 @@ public partial class MainWindow : Window
 
         SampleGlass(left);
     }
+
+    private static double RoomForDots(double microphone, double camera, double icon) =>
+        SensorRoom * Math.Max(microphone, camera) + SecondSensorRoom * Math.Min(microphone, camera)
+        + icon * microphone * (IconRoom + IconCameraRoom * Math.Min(1, camera));
 
     private void SampleGlass(double windowLeft)
     {
@@ -516,6 +572,8 @@ public partial class MainWindow : Window
         if (_hovering == hovering)
             return;
         _hovering = hovering;
+        if (!hovering)
+            SetOverMicrophone(false);
         _outside.Reset();
         if (hovering)
             _pointerWatch.Start();
@@ -572,12 +630,14 @@ public partial class MainWindow : Window
             return;
         _pressed = Root.CaptureMouse();
         _dragged = false;
+        _pressedMicrophone = IsOnMicrophone(e.GetPosition(Root));
         NativeMethods.GetCursorPos(out _pressPoint);
         _grabOffset = e.GetPosition(Root).X - ShapeRect().Left;
     }
 
     private void OnDrag(object sender, MouseEventArgs e)
     {
+        SetOverMicrophone(!_dragged && IsOnMicrophone(e.GetPosition(Root)));
         if (!_pressed)
             return;
         NativeMethods.GetCursorPos(out var cursor);
@@ -605,6 +665,14 @@ public partial class MainWindow : Window
             _align.MoveTo(target, 0.45, 0.72);
             Animate();
             LocalDatabase.SaveSetting(AlignSetting, target.ToString(CultureInfo.InvariantCulture));
+            return;
+        }
+
+        if (_pressedMicrophone)
+        {
+            // Pressed on the icon and released next to it: neither muting nor opening is clearly meant.
+            if (IsOnMicrophone(e.GetPosition(Root)))
+                SetMuted(!_mute.IsMuted, announce: false);
             return;
         }
 
@@ -829,9 +897,9 @@ public partial class MainWindow : Window
         if (_timer.CheckFinished())
         {
             SystemSounds.Exclamation.Play();
-            var total = _timer.Total;
-            Notify(new("\uEA8F", Orange, "Waktu habis", $"Timer {total.TotalMinutes:0} menit selesai", 12,
-                "Ulangi", () => { _timer.Start(total); Timer.Update(); Refresh(); }));
+            var (planned, name) = (_timer.Planned, _timer.Name);
+            Notify(new("\uEA8F", Orange, name.Length > 0 ? name : "Waktu habis", $"Timer {DurationText.Label(_timer.Total)} selesai", 12,
+                "Ulangi", () => { _timer.Start(planned, name); Timer.Update(); Refresh(); }));
         }
 
         if (_expanded)
@@ -902,6 +970,97 @@ public partial class MainWindow : Window
     private void OnHeadsetConnected(string name, int? battery) => Notify(new(
         "\uE7F6", Blue, name, battery is null ? "Tersambung" : $"Tersambung \u00B7 baterai {battery}%", 4, Sender: $"headset/{name}"));
 
+    // ---- Microphone and camera -------------------------------------------
+
+    private void OnSensorsChanged(IReadOnlyList<SensorUse> uses)
+    {
+        _sensorUses = uses;
+        // An alert that is still waiting for an open island to close would no longer be true.
+        _alerts.RemoveAll(a => a.Sender?.StartsWith(SensorSender) == true && uses.All(u => SensorSender + u.Id != a.Sender));
+        foreach (var use in _sensorNews.Next(uses, DateTime.Now))
+        {
+            var sender = SensorSender + use.Id;
+            var (icon, color, text) = use.Camera ? ("\uE722", Green, $"Memakai {use.Devices}") : (MicrophoneIconOn, Orange, "Memakai mikrofon");
+            Notify(!use.Microphone ? new(icon, color, use.Name, text, 3, Sender: sender)
+                : _mute.IsMuted ? new(MicrophoneIconOff, Red, use.Name, "Mikrofon masih dibisukan", 6, "Nyalakan", MuteAction(false), sender)
+                : new(icon, color, use.Name, text, 3, "Bisukan", MuteAction(true), sender));
+        }
+        Refresh();
+    }
+
+    private void SetShowsSensors(bool show)
+    {
+        LocalDatabase.SaveSetting(SensorWatcher.Setting, show ? "on" : "off");
+        _sensors.ApplySetting();
+    }
+
+    // ---- Muting the microphone -------------------------------------------
+
+    /// <summary>Also while no app listens, so a mute from the island is never forgotten.</summary>
+    private bool ShowsMicrophone => _mute.IsHeld || _sensorUses.Any(u => u.Microphone);
+
+    /// <summary>The icon works as a button. Its area is larger than the icon, and ends where the camera's dot begins.</summary>
+    private bool IsOnMicrophone(Point point)
+    {
+        if (!ShowsMicrophone || !_hovering || _expanded || _alert is not null || ShowsLevel)
+            return false;
+        var rect = ShapeRect();
+        var middle = rect.Left + Compact.Width + MicrophoneDotShift.X - MicrophoneDot.Width / 2;
+        var right = _cameraDot.Target > 0 ? middle + 9 : rect.Right;
+        return point.X >= middle - 13 && point.X <= right && point.Y >= rect.Top && point.Y <= rect.Bottom;
+    }
+
+    private void SetOverMicrophone(bool over)
+    {
+        if (_overMicrophone == over)
+            return;
+        _overMicrophone = over;
+        Root.Cursor = over ? Cursors.Hand : null;
+        UpdateCompact();
+    }
+
+    private Action MuteAction(bool muted) => () => SetMuted(muted);
+
+    private void SetMuted(bool muted) => SetMuted(muted, announce: true);
+
+    /// <param name="announce">False for a click on the icon, which already shows the result.</param>
+    private async void SetMuted(bool muted, bool announce)
+    {
+        if (!announce)
+            _announcedMute = muted;
+        if (await _mute.SetAsync(muted))
+            return;
+        _announcedMute = _mute.IsMuted;
+        NotifyMute(new(MicrophoneIconOn, Red, muted ? "Mikrofon belum dibisukan" : "Mikrofon belum menyala",
+            "Mikrofon tidak ada atau ditolak Windows", 6, Sender: MuteSender));
+    }
+
+    private void OnMuteChanged()
+    {
+        // What was already muted when the island started is not news.
+        var isNews = _announcedMute is not null && _announcedMute != _mute.IsMuted;
+        _announcedMute = _mute.IsMuted;
+        Refresh();
+        if (isNews)
+            NotifyMute(_mute.IsMuted
+                ? new(MicrophoneIconOff, Red, "Mikrofon dibisukan", "Untuk semua aplikasi", 3, "Nyalakan", MuteAction(false), MuteSender)
+                : new(MicrophoneIconOn, Orange, "Mikrofon menyala", "Aplikasi bisa mendengar lagi", 3, Sender: MuteSender));
+    }
+
+    /// <summary>Goes first and also shows over a full screen meeting; after the shortcut there is no other sign.</summary>
+    private void NotifyMute(AlertContent alert)
+    {
+        if (_expanded)
+        {
+            Notify(alert);
+            return;
+        }
+        _alerts.RemoveAll(a => a.Sender == MuteSender);
+        ShowAlert(alert);
+        if (_hwnd != IntPtr.Zero)
+            UpdateVisibility();
+    }
+
     // ---- Window ----------------------------------------------------------
 
     private IntPtr OnMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -912,6 +1071,11 @@ public partial class MainWindow : Window
             handled = true;
             if (_expanded) Collapse();
             else if (IsVisible) Expand();
+        }
+        else if (message == NativeMethods.WmHotkey && wParam.ToInt32() == MuteHotkeyId)
+        {
+            handled = true;
+            SetMuted(!_mute.IsMuted);
         }
         return IntPtr.Zero;
     }
@@ -924,7 +1088,7 @@ public partial class MainWindow : Window
 
     private void UpdateVisibility()
     {
-        var hide = _hiddenByUser || (!_expanded && NativeMethods.IsFullScreenAppInFront(_hwnd));
+        var hide = _alert?.Sender != MuteSender && (_hiddenByUser || (!_expanded && NativeMethods.IsFullScreenAppInFront(_hwnd)));
         if (hide && IsVisible) Hide();
         else if (!hide && !IsVisible) Show();
     }
@@ -952,6 +1116,8 @@ public partial class MainWindow : Window
     }
 
     internal void StartPreviewTimer(TimeSpan duration) { _timer.Start(duration); Timer.Update(); Refresh(); }
+    internal void PreviewTimerSetup(string time, string name, bool save) { Timer.PreviewSetup(time, name); if (save) Timer.PreviewSave(); }
+    internal void PreviewNamedTimer() { _timer.Start(TimeSpan.FromMinutes(80), "Belajar kalkulus"); Timer.Update(); Refresh(); }
     internal void StopPreviewTimer() { _timer.Stop(); Timer.Update(); Refresh(); }
     internal void PreviewAlert() => Notify(new("\uE945", Green, "Mengisi daya", "Baterai 82%", 3));
     internal void PreviewActionAlert() => Notify(new("\uEA8F", Orange, "Waktu habis", "Timer 25 menit selesai", 12, "Ulangi"));
@@ -960,6 +1126,10 @@ public partial class MainWindow : Window
     internal void PreviewShelf(IEnumerable<string> files) => Shelf.Add(files);
     internal void PreviewHeadset(string name, int? battery) => OnHeadsetConnected(name, battery);
     internal void PreviewLowBattery(string title, int percent, int secondsLeft) => ShowLowBattery(title, percent, secondsLeft);
+    internal void PreviewSensors(params SensorUse[] uses) => OnSensorsChanged(uses);
+    internal void PreviewMute(bool muted, bool held) { _mute.Preview(muted, held); EndPreviewAlert(); }
+    internal void PreviewMuteAlert(bool muted) { _mute.Preview(!muted, false); _mute.Preview(muted, muted); }
+    internal void PreviewOverMicrophone(bool over) { SetOverMicrophone(over); Refresh(); }
     internal void PreviewDeadline() => Notify(new("\uEA8F", Red, "Bayar tagihan internet", "Deadline sekarang", 12, "Selesai", Snooze: () => { }));
     internal void PreviewVolume(double level, bool muted) => ShowVolume(level, muted);
     internal void PreviewBrightness(double level) => ShowBrightness(level);

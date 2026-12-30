@@ -8,7 +8,8 @@ internal sealed class TrayIcon : IDisposable
 {
     private readonly NotifyIcon _icon;
 
-    public TrayIcon(Action open, Action<bool> setHidden, Action<MessageSource, bool> setShowsMessages, Action exit)
+    public TrayIcon(Action open, Action<bool> setHidden, Action<MessageSource, bool> setShowsMessages, Action<bool> setShowsSensors,
+        Func<bool> isMuted, Action<bool> setMuted, string? muteShortcut, Action exit)
     {
         // Closing keeps the icon, so the island can always be brought back from here.
         var hidden = false;
@@ -31,15 +32,25 @@ internal sealed class TrayIcon : IDisposable
             return item;
         }).ToArray();
 
+        var sensors = new ToolStripMenuItem("Tampilkan pemakaian mikrofon dan kamera") { CheckOnClick = true };
+        sensors.Click += (_, _) => setShowsSensors(sensors.Checked);
+
+        var mute = new ToolStripMenuItem("Bisukan mikrofon") { ShortcutKeyDisplayString = muteShortcut };
+        mute.Click += (_, _) => setMuted(!mute.Checked);
+
         var menu = new ContextMenuStrip();
         menu.Opening += (_, _) =>
         {
             startup.Checked = Launcher.RunsAtStartup;
+            sensors.Checked = SensorWatcher.IsEnabled;
+            mute.Checked = isMuted();
             foreach (var item in messages)
                 item.Checked = ((MessageSource)item.Tag!).IsEnabled;
         };
         menu.Items.Add(toggle);
+        menu.Items.Add(mute);
         menu.Items.AddRange(messages);
+        menu.Items.Add(sensors);
         menu.Items.Add(startup);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Matikan total (ikon ikut hilang)", null, (_, _) => exit());

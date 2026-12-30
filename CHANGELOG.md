@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.10.0: Mikrofon, kamera, dan timer baru
+
+- Timer bisa diatur bebas dengan memutar dial atau mengetik, dan bisa disimpan dengan nama sendiri.
+- Timer yang berjalan bisa ditambah 1 atau 5 menit, atau diulang dari awal.
+- Titik oranye di pil saat ada aplikasi yang memakai mikrofon, hijau saat memakai kamera, dan keduanya bila bersamaan.
+- Nama aplikasinya tampil saat mulai dipakai. Arahkan kursor ke pil untuk melihat nama dan lamanya.
+- Bisa dimatikan dari menu tray.
+- Mikrofon bisa dibisukan untuk semua aplikasi dengan mengeklik ikonnya di pil, Ctrl+Alt+K, atau menu tray.
+
 ## 3.9.2: Rilis publik pertama
 
 - Memperbarui pustaka SQLite untuk menutup celah keamanan GHSA-2m69-gcr7-jv3q.

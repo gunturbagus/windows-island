@@ -9,7 +9,14 @@ public sealed class FocusTimer
     private DateTime _endsAt;
     private TimeSpan _pausedRemaining;
 
+    /// <summary>Includes time that was added later.</summary>
     public TimeSpan Total { get; private set; }
+
+    /// <summary>The duration it was started with.</summary>
+    public TimeSpan Planned { get; private set; }
+
+    /// <summary>May be empty.</summary>
+    public string Name { get; private set; } = "";
     public bool IsActive { get; private set; }
     public bool IsPaused { get; private set; }
 
@@ -26,18 +33,12 @@ public sealed class FocusTimer
     public double Fraction => Total > TimeSpan.Zero ? Remaining / Total : 0;
 
     /// <summary>Rounded up, so a 5 minute timer starts at 5:00 and ends exactly at 0:00.</summary>
-    public string Display
-    {
-        get
-        {
-            var left = TimeSpan.FromSeconds(Math.Ceiling(Remaining.TotalSeconds));
-            return left.TotalHours >= 1 ? left.ToString(@"h\:mm\:ss") : left.ToString(@"m\:ss");
-        }
-    }
+    public string Display => DurationText.Clock(TimeSpan.FromSeconds(Math.Ceiling(Remaining.TotalSeconds)));
 
-    public void Start(TimeSpan duration)
+    public void Start(TimeSpan duration, string name = "")
     {
-        Total = duration;
+        Total = Planned = duration;
+        Name = name;
         _endsAt = DateTime.UtcNow + duration;
         IsActive = true;
         IsPaused = false;
@@ -52,6 +53,17 @@ public sealed class FocusTimer
         else
             _pausedRemaining = Remaining;
         IsPaused = !IsPaused;
+        Save();
+    }
+
+    public void Add(TimeSpan time)
+    {
+        if (!IsActive) return;
+        var room = DurationText.Longest - Remaining;
+        time = time < room ? time : room;
+        Total += time;
+        _endsAt += time;
+        _pausedRemaining += time;
         Save();
     }
 
@@ -73,8 +85,8 @@ public sealed class FocusTimer
 
     public void Restore()
     {
-        var parts = LocalDatabase.LoadSetting(SettingKey)?.Split('|');
-        if (parts is not { Length: 4 }
+        var parts = LocalDatabase.LoadSetting(SettingKey)?.Split('|', 6);
+        if (parts is not { Length: 4 or 6 }
             || !long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var total)
             || !long.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var end)
             || !long.TryParse(parts[3], NumberStyles.None, CultureInfo.InvariantCulture, out var paused))
@@ -83,6 +95,8 @@ public sealed class FocusTimer
         Total = TimeSpan.FromTicks(total);
         _endsAt = new DateTime(end, DateTimeKind.Utc);
         _pausedRemaining = TimeSpan.FromTicks(paused);
+        Planned = parts.Length == 6 && long.TryParse(parts[4], NumberStyles.None, CultureInfo.InvariantCulture, out var planned) ? TimeSpan.FromTicks(planned) : Total;
+        Name = parts.ElementAtOrDefault(5) ?? "";
         IsPaused = parts[0] == "paused";
         IsActive = IsPaused || parts[0] == "running";
     }
@@ -91,6 +105,6 @@ public sealed class FocusTimer
     {
         var state = !IsActive ? "off" : IsPaused ? "paused" : "running";
         LocalDatabase.SaveSetting(SettingKey, string.Create(CultureInfo.InvariantCulture,
-            $"{state}|{Total.Ticks}|{_endsAt.Ticks}|{_pausedRemaining.Ticks}"));
+            $"{state}|{Total.Ticks}|{_endsAt.Ticks}|{_pausedRemaining.Ticks}|{Planned.Ticks}|{Name}"));
     }
 }

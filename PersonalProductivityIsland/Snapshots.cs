@@ -41,6 +41,9 @@ internal static class Snapshots
 
         window.SetPreview(null); Shot("01-idle");
         window.SetPreview(null, true); Shot("02-idle-hover");
+        SensorUse Use(string name, bool microphone, bool camera) => new(name, name, microphone, camera, DateTime.Now.AddSeconds(-760));
+        window.PreviewSensors(); window.PreviewSensors(Use("Zoom", true, false)); window.EndPreviewAlert(); Shot("02c-sensor-idle-hover");
+        window.SetPreview(null); Shot("02b-sensor-idle"); window.PreviewSensors(Use("Zoom", true, true)); window.EndPreviewAlert(); Shot("02d-both-idle"); window.SetPreview(null, true); Shot("02e-both-hover"); window.SetPreview(null); window.PreviewSensors();
         window.SetPreview(song); Shot("03-music");
         window.SetPreview(song, true); Shot("04-music-hover");
         window.StartPreviewTimer(TimeSpan.FromMinutes(25));
@@ -48,6 +51,10 @@ internal static class Snapshots
         window.SetPreview(null); Shot("06-timer");
         window.Open(IslandPage.Timer); Shot("07-timer-open");
         window.StopPreviewTimer(); Shot("08-timer-setup");
+        window.PreviewTimerSetup("3 menit", "Mi instan", true); window.PreviewTimerSetup("50", "Belajar kalkulus", true);
+        window.PreviewTimerSetup("1 jam 20", "Cuci baju", false); Shot("08b-timer-typed");
+        window.PreviewTimerSetup("1:7", "", false); Shot("08c-timer-invalid"); window.PreviewTimerSetup("25", "", false);
+        window.PreviewNamedTimer(); Shot("08d-timer-named"); window.StopPreviewTimer();
         window.Open(IslandPage.Media); Shot("09-music-empty");
         window.SetPreview(song); Shot("10-music-open");
         window.Open(IslandPage.Tasks); Shot("11-tasks-empty");
@@ -76,6 +83,22 @@ internal static class Snapshots
         window.PreviewLowBattery("Contoh headset", 10, -1); Shot("15g-headset-battery"); window.EndPreviewAlert();
         window.PreviewDeadline(); Shot("16b-deadline-alert"); window.EndPreviewAlert();
         window.PreviewVolume(0.62, false); Shot("16c-volume"); window.PreviewVolume(0.2, true); Shot("16d-muted"); window.PreviewBrightness(0.4); Shot("16e-brightness"); window.EndPreviewVolume();
+        window.SetPreview(null); window.PreviewSensors();
+        window.PreviewSensors(Use("Zoom", true, true)); Shot("19-sensor-alert"); window.EndPreviewAlert(); Shot("19b-camera");
+        window.PreviewSensors(Use("Zoom", true, false)); Shot("19c-microphone");
+        window.PreviewSensors(Use("Zoom", false, true)); window.EndPreviewAlert(); Shot("19g-camera-only");
+        window.StopPreviewTimer(); window.SetPreview(null, true); Shot("19d-hover");
+        window.SetPreview(song); Shot("19e-music"); window.SetPreview(song, true); Shot("19f-music-hover");
+        window.SetPreview(null); window.PreviewSensors();
+        window.PreviewMute(false, false);
+        window.PreviewSensors(Use("Zoom", true, true)); window.EndPreviewAlert();
+        window.SetPreview(null, true); window.PreviewOverMicrophone(true); Shot("20a-over"); window.PreviewOverMicrophone(false);
+        window.PreviewMute(true, true); Shot("20b-muted-hover"); window.SetPreview(null); Shot("20c-muted-both");
+        window.SetPreview(song); Shot("20d-muted-music"); window.SetPreview(null);
+        window.PreviewSensors(); Shot("20e-muted-nobody"); window.SetPreview(null, true); Shot("20f-muted-nobody-hover"); window.SetPreview(null);
+        window.PreviewSensors(Use("Telegram", true, false)); Shot("20g-starts-muted"); window.EndPreviewAlert();
+        window.PreviewMuteAlert(true); Shot("20h-alert-muted"); window.EndPreviewAlert();
+        window.PreviewMuteAlert(false); Shot("20i-alert-on"); window.EndPreviewAlert(); window.PreviewSensors();
         window.PreviewActionAlert(); Shot("16-alert-action"); window.EndPreviewAlert();
 
         window.SetPreviewAlign(0); window.Open(IslandPage.Media); Shot("17-left"); window.Collapse();
